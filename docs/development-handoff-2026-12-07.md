@@ -378,3 +378,26 @@ Local verification after the change: `node --test
 tests/volunteer-password-reset.cjs` (14 passing), `npm run typecheck`, and
 `npm run lint`. A newly deployed Preview and a newly requested link are
 required before retesting; do not reuse the prior link.
+
+### 2026-12-08 hosted staging administrator checks
+
+An established staging volunteer administrator successfully signed in to the
+staging Preview deployment `https://pcsn-patient-assistance-41dpgi41b-pcsn.vercel.app`.
+The UI visibly identified the environment as **STAGING / TEST ENVIRONMENT**.
+
+- Sam Martin preflight was run through the administrator dashboard using only
+  `sam.martin@pcsnetwork.org`; no invitation was sent. Result: **This staging
+  identity is not authorized as a volunteer administrator.** The configured
+  Preview volunteer allowlist must be corrected before Sam can be preflighted
+  as an approved volunteer or invited.
+- A normal-browser download of an existing synthetic patient's protected PDF
+  packet succeeded through the authenticated administrator dashboard. This is
+  positive hosted evidence for normal volunteer packet access; no real patient
+  data was used.
+
+Still outstanding hosted checks: negative protected-download attempts as an
+anonymous user and an unrelated patient, caregiver invitation acceptance,
+expiration, reuse prevention, revocation, and post-revocation denial. These
+require a dedicated synthetic caregiver account and a submitted synthetic
+patient record with a direct uploaded protected document. No production system
+or data was accessed or modified.
