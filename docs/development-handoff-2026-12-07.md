@@ -336,3 +336,24 @@ must ask a PCSN portal administrator to approve their work email. It also
 links people seeking help with medical, medication, or other financial costs to
 `/patient/login`, where they can create a patient account and submit an
 application.
+
+### 2026-12-08 Preview reset-mail diagnosis
+
+The active browser URL `https://pcsn-patient-assistance-j93x6q5x8-pcsn.vercel.app`
+was verified as a successful Vercel Preview deployment of commit
+`042e561cc9570ab8af9fb7b2a8d699d1dfc8e46a`, not this branch's recovery work.
+Its deployed `app/api/admin/forgot-password/route.ts` is the prior generic
+implementation: it suppresses delivery errors and always returns `{ ok: true }`.
+It therefore cannot show whether the provider accepted a reset request and is
+not suitable for diagnosing the missing staging message.
+
+The recovery-confirmation work is deployed separately as the successful
+Preview for commit `06a91bf` at
+`https://pcsn-patient-assistance-43rrz8gw1-pcsn.vercel.app`. The Vercel
+Preview environment configuration must be present *before* a deployment is
+built; changing an environment variable does not retrofit an existing build.
+Create a new Preview deployment from `codex/audited-catalog-preview` after
+confirming the staging-only variable names/scopes, then use that deployment's
+forgot-password page. Do not resend a recovery email until the page is known
+to be the confirmation-enabled build. No additional email was sent during
+this diagnosis, and production was not accessed or changed.
