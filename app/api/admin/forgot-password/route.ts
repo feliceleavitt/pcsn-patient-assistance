@@ -25,6 +25,17 @@ function recoveryResponse(
   );
 }
 
+function passwordResetOrigin() {
+  // A Preview recovery link must return to the exact deployment that generated
+  // it. NEXT_PUBLIC_APP_URL is intentionally canonical for production, but it
+  // can point to a previous ephemeral Preview. VERCEL_URL is supplied by
+  // Vercel rather than by the request, so this does not trust Host headers.
+  if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL) {
+    return new URL(`https://${process.env.VERCEL_URL}`);
+  }
+  return new URL(process.env.NEXT_PUBLIC_APP_URL ?? "");
+}
+
 export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
@@ -62,8 +73,8 @@ export async function POST(request: Request) {
       }
 
       // Legacy credential records retain their existing dedicated reset flow.
-      // Use a configured origin, never a request-supplied host for recovery links.
-      const origin = new URL(process.env.NEXT_PUBLIC_APP_URL ?? "");
+      // Use a configured/system origin, never a request-supplied host.
+      const origin = passwordResetOrigin();
       if (origin.protocol !== "https:" && process.env.NODE_ENV === "production") throw new Error("HTTPS required");
       if (!process.env.RESEND_API_KEY || !process.env.NOTIFICATION_FROM_EMAIL) throw new Error("Email not configured");
       const token = createVolunteerResetToken(email, data?.password_salt ?? null);

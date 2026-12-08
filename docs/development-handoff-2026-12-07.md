@@ -357,3 +357,24 @@ confirming the staging-only variable names/scopes, then use that deployment's
 forgot-password page. Do not resend a recovery email until the page is known
 to be the confirmation-enabled build. No additional email was sent during
 this diagnosis, and production was not accessed or changed.
+
+### 2026-12-08 Preview reset-link correction
+
+The reset-password form returned a server `503` after the provider had
+accepted a recovery email. A read-only staging check confirmed that
+`volunteer_credentials` has the required password columns and that
+`service_role` has both `SELECT` and `UPDATE`; this was not an RLS or missing
+migration issue.
+
+The recovery route had instead formed legacy volunteer links from
+`NEXT_PUBLIC_APP_URL`. In Preview that value can refer to an earlier ephemeral
+deployment, causing a reset submitted from the email link to hit a different
+server build. The route now uses Vercel's server-provided `VERCEL_URL` for
+Preview links and continues using the configured canonical URL outside
+Preview. It never trusts a request Host header. The added test verifies that a
+Preview recovery URL stays on the deployment that issued it.
+
+Local verification after the change: `node --test
+tests/volunteer-password-reset.cjs` (14 passing), `npm run typecheck`, and
+`npm run lint`. A newly deployed Preview and a newly requested link are
+required before retesting; do not reuse the prior link.

@@ -67,6 +67,7 @@ beforeEach(() => {
   databaseFailure = false; emailFailure = false;
   process.env.VOLUNTEER_EMAILS = approved;
   delete process.env.VERCEL_ENV;
+  delete process.env.VERCEL_URL;
   delete process.env.STAGING_TEST_EMAIL_RECIPIENT;
 });
 
@@ -96,6 +97,14 @@ test('requests use configured origin, private fragment, and stable deduplication
   assert.equal(tokens.verifyVolunteerResetToken(token).salt, 'salt');
   assert.equal(key, tokens.resetEmailIdempotencyKey(token));
   assert.equal(tokens.createVolunteerResetToken(approved, 'salt', 300_001), tokens.createVolunteerResetToken(approved, 'salt', 599_999));
+});
+test('Preview recovery links stay on the deployment that issued them', async () => {
+  process.env.VERCEL_ENV = 'preview';
+  process.env.VERCEL_URL = 'pcsn-preview-current.vercel.app';
+  process.env.STAGING_TEST_EMAIL_RECIPIENT = approved;
+  rows.set(approved, { email: approved, password_salt: 'salt' });
+  await forgot.POST(request({ email: approved }));
+  assert.equal(new URL(messages[0][1]).origin, 'https://pcsn-preview-current.vercel.app');
 });
 test('Auth-based volunteers use Supabase recovery instead of a separate credential password', async () => {
   const response = await forgot.POST(request({ email: approved }));
