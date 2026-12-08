@@ -13,15 +13,26 @@ function isAllowedPreviewRecoveryRecipient(email: string) {
   return Boolean(allowed && allowed === email);
 }
 
+function recoveryResponse(delivery: "accepted" | "not_confirmed" | null) {
+  // Reveal delivery status only to the configured Preview test recipient.
+  // Production and all other addresses retain the non-enumerating response.
+  return NextResponse.json(
+    delivery ? { ok: true, delivery } : { ok: true },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
+
 export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   const email = parsed.data.email.toLowerCase();
+  const configuredPreviewRecipient = isAllowedPreviewRecoveryRecipient(email);
+  let previewDelivery: "accepted" | "not_confirmed" | null = null;
   try {
     // Preview can only send recovery messages to the one explicitly approved
     // staging recipient. This applies before either Auth or legacy credentials
     // attempt email delivery.
-    if (!isAllowedPreviewRecoveryRecipient(email)) {
+    if (!configuredPreviewRecipient) {
       return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
     }
 
@@ -38,7 +49,8 @@ export async function POST(request: Request) {
         const supabase = createAnonServerClient();
         const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(email);
         if (recoveryError) throw new Error("Auth recovery request failed");
-        return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+        if (process.env.VERCEL_ENV === "preview") previewDelivery = "accepted";
+        return recoveryResponse(previewDelivery);
       }
 
       // Legacy credential records retain their existing dedicated reset flow.
@@ -52,11 +64,13 @@ export async function POST(request: Request) {
       resetUrl.hash = new URLSearchParams({ token }).toString();
       const sent = await sendVolunteerPasswordReset(email, resetUrl.toString(), resetEmailIdempotencyKey(token));
       if (!sent) console.error("Volunteer recovery email delivery failed");
+      if (process.env.VERCEL_ENV === "preview") previewDelivery = sent ? "accepted" : "not_confirmed";
     }
   } catch {
     // Never log addresses, tokens, credentials, or provider response bodies.
     console.error("Volunteer password recovery request could not be processed");
+    if (process.env.VERCEL_ENV === "preview" && configuredPreviewRecipient) previewDelivery = "not_confirmed";
   }
   // Same response for all syntactically valid addresses, including delivery errors.
-  return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+  return recoveryResponse(previewDelivery);
 }

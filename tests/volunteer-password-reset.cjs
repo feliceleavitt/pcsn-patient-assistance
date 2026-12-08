@@ -108,8 +108,18 @@ test('Preview recovery is limited to the configured staging recipient', async ()
   process.env.STAGING_TEST_EMAIL_RECIPIENT = approved;
   await forgot.POST(request({ email: 'other@example.org' }));
   assert.deepEqual(authRecoveryEmails, []);
-  await forgot.POST(request({ email: approved }));
+  const response = await forgot.POST(request({ email: approved }));
+  assert.deepEqual(await response.json(), { ok: true, delivery: 'accepted' });
   assert.deepEqual(authRecoveryEmails, [approved]);
+});
+test('Preview confirms provider acceptance only for the configured recipient', async () => {
+  process.env.VERCEL_ENV = 'preview';
+  process.env.STAGING_TEST_EMAIL_RECIPIENT = approved;
+  rows.set(approved, { email: approved, password_salt: 'salt' });
+  assert.deepEqual(await (await forgot.POST(request({ email: approved }))).json(), { ok: true, delivery: 'accepted' });
+  emailFailure = true;
+  assert.deepEqual(await (await forgot.POST(request({ email: approved }))).json(), { ok: true, delivery: 'not_confirmed' });
+  assert.deepEqual(await (await forgot.POST(request({ email: 'other@example.org' }))).json(), { ok: true });
 });
 test('unapproved addresses and delivery errors get the same generic response', async () => {
   const unknown = await forgot.POST(request({ email: 'unknown@example.org' }));
