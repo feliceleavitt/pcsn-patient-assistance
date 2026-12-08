@@ -13,11 +13,14 @@ function isAllowedPreviewRecoveryRecipient(email: string) {
   return Boolean(allowed && allowed === email);
 }
 
-function recoveryResponse(delivery: "accepted" | "not_confirmed" | null) {
+function recoveryResponse(
+  delivery: "accepted" | "not_confirmed" | null,
+  approval: "approved" | "not_approved" | null,
+) {
   // Reveal delivery status only to the configured Preview test recipient.
   // Production and all other addresses retain the non-enumerating response.
   return NextResponse.json(
-    delivery ? { ok: true, delivery } : { ok: true },
+    delivery || approval ? { ok: true, ...(delivery ? { delivery } : {}), ...(approval ? { approval } : {}) } : { ok: true },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
@@ -28,12 +31,17 @@ export async function POST(request: Request) {
   const email = parsed.data.email.toLowerCase();
   const configuredPreviewRecipient = isAllowedPreviewRecoveryRecipient(email);
   let previewDelivery: "accepted" | "not_confirmed" | null = null;
+  let previewApproval: "approved" | "not_approved" | null = null;
   try {
     // Preview can only send recovery messages to the one explicitly approved
     // staging recipient. This applies before either Auth or legacy credentials
     // attempt email delivery.
     if (!configuredPreviewRecipient) {
       return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+    }
+
+    if (process.env.VERCEL_ENV === "preview") {
+      previewApproval = isVolunteerEmail(email) ? "approved" : "not_approved";
     }
 
     if (isVolunteerEmail(email)) {
@@ -50,7 +58,7 @@ export async function POST(request: Request) {
         const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(email);
         if (recoveryError) throw new Error("Auth recovery request failed");
         if (process.env.VERCEL_ENV === "preview") previewDelivery = "accepted";
-        return recoveryResponse(previewDelivery);
+        return recoveryResponse(previewDelivery, previewApproval);
       }
 
       // Legacy credential records retain their existing dedicated reset flow.
@@ -72,5 +80,5 @@ export async function POST(request: Request) {
     if (process.env.VERCEL_ENV === "preview" && configuredPreviewRecipient) previewDelivery = "not_confirmed";
   }
   // Same response for all syntactically valid addresses, including delivery errors.
-  return recoveryResponse(previewDelivery);
+  return recoveryResponse(previewDelivery, previewApproval);
 }

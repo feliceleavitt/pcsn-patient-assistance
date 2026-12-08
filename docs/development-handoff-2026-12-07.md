@@ -324,3 +324,15 @@ addresses continue to receive the generic non-enumerating response.
 
 Verification: `node --test tests/volunteer-password-reset.cjs` (13 passing),
 `npm run typecheck`, and `npm run lint` all passed locally.
+
+### Approved-address status and portal routing
+
+The same Preview-only response now returns `approval: approved` or
+`approval: not_approved` only for the configured staging recipient. It never
+discloses approval state for arbitrary addresses, preserving the portal's
+account-enumeration boundary. The recovery page explains that the volunteer
+portal is only for volunteers working with PCSN; volunteers who need access
+must ask a PCSN portal administrator to approve their work email. It also
+links people seeking help with medical, medication, or other financial costs to
+`/patient/login`, where they can create a patient account and submit an
+application.
